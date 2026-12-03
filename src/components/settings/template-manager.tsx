@@ -143,6 +143,7 @@ export function TemplateManager() {
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [form, setForm] = useState<TemplateFormData>(emptyForm);
   // Non-null when the dialog is editing an existing row — switches the
@@ -269,6 +270,16 @@ export function TemplateManager() {
     // AUTHENTICATION is blocked by the persistent banner + disabled
     // submit button; this is a defensive second line of defense.
     if (form.category === 'Authentication') return;
+    setSubmitError(null);
+    const bodyIndices = extractVariableIndices(form.body_text);
+    for (let i = 0; i < bodyIndices.length; i++) {
+      if (bodyIndices[i] !== i + 1) {
+        const msg = `Variables must be contiguous starting from {{1}} — {{${i + 1}}} is missing.`;
+        setSubmitError(msg);
+        toast.error(msg);
+        return;
+      }
+    }
     try {
       setSubmitting(true);
       const isEdit = editingId !== null;
@@ -303,7 +314,9 @@ export function TemplateManager() {
       setEditingId(null);
     } catch (err) {
       console.error('Submit error:', err);
-      toast.error(err instanceof Error ? err.message : t('toastSubmitFailed'));
+      const msg = err instanceof Error ? err.message : t('toastSubmitFailed');
+      setSubmitError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -1097,6 +1110,12 @@ export function TemplateManager() {
             </div>
           </div>
 
+          {submitError && (
+            <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+              {submitError}
+            </div>
+          )}
+
           <DialogFooter className="bg-popover border-border">
             <Button
               variant="outline"
@@ -1143,6 +1162,12 @@ export function TemplateManager() {
                 : t('deleteLocalDesc', { name: templateToDelete?.name || '' })}
             </DialogDescription>
           </DialogHeader>
+          {submitError && (
+            <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+              {submitError}
+            </div>
+          )}
+
           <DialogFooter className="bg-popover border-border">
             <Button
               variant="outline"

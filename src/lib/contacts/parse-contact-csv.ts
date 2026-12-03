@@ -10,6 +10,8 @@ export interface ParsedContactRow {
   company?: string;
   /** Tag names from the optional `tags` column (comma/semicolon separated). */
   tagNames: string[];
+  /** Extra columns (e.g. custom fields like DemoLink) keyed by header name. */
+  extraColumns?: Record<string, string>;
 }
 
 /** Split a CSV cell into unique tag names (case-insensitive de-dupe). */
@@ -44,6 +46,8 @@ export interface ParseContactCsvResult {
   hasTagsColumn: boolean;
   /** True when the CSV header includes a `company` column. */
   hasCompanyColumn: boolean;
+  /** Non-standard column headers (candidates for custom fields). */
+  extraHeaders: string[];
 }
 
 export function parseContactCsv(text: string): ParseContactCsvResult {
@@ -54,12 +58,14 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
       hasPhoneColumn: false,
       hasTagsColumn: false,
       hasCompanyColumn: false,
+      extraHeaders: [],
     };
   }
 
-  const headers = lines[0]
+  const rawHeaders = lines[0]
     .split(',')
-    .map((h) => h.trim().toLowerCase().replace(/["']/g, ''));
+    .map((h) => h.trim().replace(/["']/g, ''));
+  const headers = rawHeaders.map((h) => h.toLowerCase());
 
   const phoneIdx = headers.indexOf('phone');
   if (phoneIdx === -1) {
@@ -68,6 +74,7 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
       hasPhoneColumn: false,
       hasTagsColumn: false,
       hasCompanyColumn: false,
+      extraHeaders: [],
     };
   }
 
@@ -75,6 +82,13 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
   const emailIdx = headers.indexOf('email');
   const companyIdx = headers.indexOf('company');
   const tagsIdx = headers.indexOf('tags');
+  const standardCols = new Set(['phone', 'name', 'email', 'company', 'tags']);
+  const extraColIndices: { idx: number; header: string }[] = [];
+  headers.forEach((h, idx) => {
+    if (h && !standardCols.has(h)) {
+      extraColIndices.push({ idx, header: rawHeaders[idx] });
+    }
+  });
 
   const rows: ParsedContactRow[] = [];
 
@@ -90,6 +104,12 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
     // had no phone" instead of the row just vanishing with the total
     // row count silently short of what's actually in the file.
     const phone = values[phoneIdx]?.replace(/["']/g, '').trim() ?? '';
+
+    const extraColumns: Record<string, string> = {};
+    for (const { idx, header } of extraColIndices) {
+      const val = values[idx]?.replace(/["']/g, '').trim();
+      if (val) extraColumns[header] = val;
+    }
 
     rows.push({
       phone,
@@ -107,6 +127,7 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
           : undefined,
       tagNames:
         tagsIdx >= 0 ? parseTagCell(values[tagsIdx]?.replace(/["']/g, '')) : [],
+      extraColumns: Object.keys(extraColumns).length > 0 ? extraColumns : undefined,
     });
   }
 
@@ -115,6 +136,7 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
     hasPhoneColumn: true,
     hasTagsColumn: tagsIdx >= 0,
     hasCompanyColumn: companyIdx >= 0,
+    extraHeaders: extraColIndices.map((c) => c.header),
   };
 }
 

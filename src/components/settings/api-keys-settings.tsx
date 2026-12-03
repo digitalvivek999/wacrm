@@ -267,6 +267,60 @@ export function ApiKeysSettings() {
         </Card>
       )}
 
+      <Card className="border-border bg-card mt-6">
+        <CardContent className="space-y-4 p-5">
+          <div>
+            <h3 className="text-foreground text-sm font-semibold">
+              REST API Quick Reference
+            </h3>
+            <p className="text-muted-foreground mt-1 text-xs">
+              Include{' '}
+              <code className="bg-muted rounded px-1.5 py-0.5 font-mono text-[11px]">
+                Authorization: Bearer {'<your_api_key>'}
+              </code>{' '}
+              in all requests.
+            </p>
+          </div>
+          <div className="space-y-2 text-xs">
+            <div className="bg-muted/50 rounded-lg p-3 font-mono">
+              <div className="text-primary font-semibold">
+                GET /api/v1/contacts?search=&amp;tag=
+              </div>
+              <div className="text-muted-foreground mt-1">
+                List contacts (paginated)
+              </div>
+            </div>
+            <div className="bg-muted/50 rounded-lg p-3 font-mono">
+              <div className="text-primary font-semibold">
+                PATCH /api/v1/contacts/:id
+              </div>
+              <div className="text-muted-foreground mt-1">
+                Update contact &amp; custom fields:{' '}
+                <code>
+                  {`{"custom_fields":{"DemoLink":"https://..."}}`}
+                </code>
+              </div>
+            </div>
+            <div className="bg-muted/50 rounded-lg p-3 font-mono">
+              <div className="text-primary font-semibold">
+                POST /api/v1/contacts
+              </div>
+              <div className="text-muted-foreground mt-1">
+                Create or find contact by phone
+              </div>
+            </div>
+            <div className="bg-muted/50 rounded-lg p-3 font-mono">
+              <div className="text-primary font-semibold">
+                GET /api/v1/templates · POST /api/v1/broadcasts
+              </div>
+              <div className="text-muted-foreground mt-1">
+                List approved templates &amp; send broadcasts
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       <CreateKeyDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
