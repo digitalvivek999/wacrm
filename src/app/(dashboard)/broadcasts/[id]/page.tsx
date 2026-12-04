@@ -595,6 +595,7 @@ export default function BroadcastDetailPage() {
                   <TableHead className="text-muted-foreground">{t('table.sent')}</TableHead>
                   <TableHead className="text-muted-foreground">{t('table.delivered')}</TableHead>
                   <TableHead className="text-muted-foreground">{t('table.read')}</TableHead>
+                  <TableHead className="text-muted-foreground">Meta Message ID</TableHead>
                   <TableHead className="text-muted-foreground">{t('table.error')}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -631,7 +632,10 @@ export default function BroadcastDetailPage() {
                           ? new Date(recipient.read_at).toLocaleString()
                           : '-'}
                       </TableCell>
-                      <TableCell className="max-w-xs truncate text-xs text-red-400">
+                      <TableCell className="max-w-[140px] truncate font-mono text-[11px] text-muted-foreground" title={recipient.whatsapp_message_id ?? undefined}>
+                        {recipient.whatsapp_message_id ?? '-'}
+                      </TableCell>
+                      <TableCell className="max-w-xs truncate text-xs text-red-400" title={recipient.error_message ?? undefined}>
                         {recipient.error_message ?? '-'}
                       </TableCell>
                     </TableRow>

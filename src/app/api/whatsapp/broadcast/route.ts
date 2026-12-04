@@ -198,6 +198,9 @@ export async function POST(request: Request) {
             messageParams: recipient.messageParams,
             params: recipient.params ?? [],
           })
+          if (!result?.messageId) {
+            throw new Error('Meta API accepted request but returned no message ID')
+          }
           sentMessageId = result.messageId
           lastError = null
           break

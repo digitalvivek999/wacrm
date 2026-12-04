@@ -274,6 +274,10 @@ export function ImportModal({
       }
 
       const tagAssignments: ContactTagAssignment[] = [];
+      const customValueAssignments: {
+        contactId: string;
+        extra: Record<string, string>;
+      }[] = [];
 
       // 4) Batch insert the genuinely-new rows in chunks of 50. The DB
       //    unique index is the backstop: a 23505 (race, or a format
@@ -289,7 +293,6 @@ export function ImportModal({
           name: row.name || null,
           email: row.email || null,
           company: row.company || null,
-          ...(row.extraColumns ? { custom_fields: row.extraColumns } : {}),
         }));
 
         const { data, error } = await supabase
@@ -315,6 +318,12 @@ export function ImportModal({
                 tagAssignments.push({
                   contactId: singleData.id,
                   tagNames: source.tagNames,
+                });
+              }
+              if (source.extraColumns) {
+                customValueAssignments.push({
+                  contactId: singleData.id,
+                  extra: source.extraColumns,
                 });
               }
             } else if (isUniqueViolation(singleErr)) {
@@ -347,11 +356,19 @@ export function ImportModal({
           // parallel inserts, zip by phone or returned id instead.
           for (let j = 0; j < inserted.length; j++) {
             const source = chunk[j];
-            if (!source || source.tagNames.length === 0) continue;
-            tagAssignments.push({
-              contactId: inserted[j].id,
-              tagNames: source.tagNames,
-            });
+            if (!source) continue;
+            if (source.tagNames.length > 0) {
+              tagAssignments.push({
+                contactId: inserted[j].id,
+                tagNames: source.tagNames,
+              });
+            }
+            if (source.extraColumns) {
+              customValueAssignments.push({
+                contactId: inserted[j].id,
+                extra: source.extraColumns,
+              });
+            }
           }
         }
       }
@@ -367,6 +384,47 @@ export function ImportModal({
         );
       } catch {
         toast.warning(t('toastTagsWarning'));
+      }
+
+      // 6) Save matching custom fields (e.g. DemoLink) into contact_custom_values.
+      if (customValueAssignments.length > 0) {
+        try {
+          const { data: cfDefs } = await supabase
+            .from('custom_fields')
+            .select('id, name, label')
+            .eq('account_id', accountId);
+          const cfByKey = new Map<string, string>();
+          for (const cf of cfDefs ?? []) {
+            if (cf.name) cfByKey.set(cf.name.trim().toLowerCase(), cf.id);
+            if (cf.label) cfByKey.set(cf.label.trim().toLowerCase(), cf.id);
+          }
+          const cvRows: {
+            contact_id: string;
+            field_id: string;
+            value: string;
+          }[] = [];
+          for (const item of customValueAssignments) {
+            for (const [col, val] of Object.entries(item.extra)) {
+              const fieldId = cfByKey.get(col.trim().toLowerCase());
+              if (fieldId && val) {
+                cvRows.push({
+                  contact_id: item.contactId,
+                  field_id: fieldId,
+                  value: val,
+                });
+              }
+            }
+          }
+          for (let i = 0; i < cvRows.length; i += 200) {
+            await supabase
+              .from('contact_custom_values')
+              .upsert(cvRows.slice(i, i + 200), {
+                onConflict: 'contact_id,field_id',
+              });
+          }
+        } catch (cfErr) {
+          console.error('[contacts import] custom_values failed:', cfErr);
+        }
       }
 
       setResult({
