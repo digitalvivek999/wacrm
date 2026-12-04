@@ -204,25 +204,25 @@ export default function ContactsPage() {
       return;
     }
 
-    // Fetch tags for these contacts
+    // Fetch tags for these contacts (join tags directly so we never race with fetchTags)
     const contactIds = contactRows.map((c) => c.id);
     const { data: contactTags } = await supabase
       .from('contact_tags')
-      .select('contact_id, tag_id')
+      .select('contact_id, tag_id, tag:tags(*)')
       .in('contact_id', contactIds);
     if (seq !== fetchSeq.current) return; // superseded by a newer fetch
 
-    const tagsByContact: Record<string, string[]> = {};
-    contactTags?.forEach((ct) => {
+    const tagsByContact: Record<string, Tag[]> = {};
+    contactTags?.forEach((ct: { contact_id: string; tag_id: string; tag?: Tag | Tag[] | null }) => {
       if (!tagsByContact[ct.contact_id]) tagsByContact[ct.contact_id] = [];
-      tagsByContact[ct.contact_id].push(ct.tag_id);
+      const joined = Array.isArray(ct.tag) ? ct.tag[0] : ct.tag;
+      const resolved = joined ?? tagsMap[ct.tag_id];
+      if (resolved) tagsByContact[ct.contact_id].push(resolved);
     });
 
     const enriched: ContactWithTags[] = contactRows.map((c) => ({
       ...c,
-      tags: (tagsByContact[c.id] ?? [])
-        .map((tid) => tagsMap[tid])
-        .filter(Boolean),
+      tags: tagsByContact[c.id] ?? [],
     }));
 
     setContacts(enriched);
